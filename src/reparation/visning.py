@@ -13,6 +13,7 @@ TEKSTER = {
     Status.I_GANG: "I gang",
     Status.KLAR: "Klar til afhentning",
     Status.UDLEVERET: "Udleveret",
+    "pris_aendret": "Prisen blev ændret",
     "pris_godkendt": "Kunden godkendte prisen",
     "pris_afvist": "Kunden afviste prisen",
 }
@@ -43,10 +44,10 @@ def forklar_status(status: str, kundesvar: str | None) -> str:
     """Forklar kunden, hvad der sker nu."""
     if status == Status.AFVENTER:
         if kundesvar == "godkendt":
-            return "Tak, du har godkendt prisen. Vi går snart i gang."
-        return "Vi går i gang, når du har godkendt prisen."
+            return "Tak, du har godkendt prisen. Vi arbejder snart videre."
+        return "Vi arbejder først videre, når du har godkendt prisen."
     if status == Status.KLAR and kundesvar == "afvist":
-        return "Du har afvist prisen. Smykket er ikke repareret og kan hentes."
+        return "Du har afvist prisen. Vi laver ikke mere, og smykket kan hentes."
     return {
         Status.MODTAGET: "Vi har modtaget dit smykke.",
         Status.I_GANG: "Vi arbejder på dit smykke.",

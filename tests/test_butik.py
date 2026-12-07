@@ -73,6 +73,17 @@ def test_manglende_kodeord_i_env(api: Klient, monkeypatch: pytest.MonkeyPatch) -
     assert "BUTIK_KODEORD" in side.error[0].value
 
 
+def test_ret_pris(api: Klient) -> None:
+    opret(api)
+    side = log_ind()
+    side.number_input(key="ny_pris_1_1650").set_value(2000)
+    next(knap for knap in side.button if knap.label == "Gem ny pris").click().run()
+    assert not side.exception
+    assert side.toast[0].value == "Prisen på sag 1 er nu 2.000 kr."
+    assert side.number_input(key="ny_pris_1_2000").value == 2000
+    assert api.hent_sag(1)["pris_kr"] == 2000
+
+
 def test_opret_sag(api: Klient) -> None:
     side = log_ind()
     assert side.info[0].value == "Der er ingen sager at vise."
@@ -106,7 +117,7 @@ def test_hele_forloebet_og_sletning(api: Klient) -> None:
     link = side.code[0].value
     assert link == f"http://test/kunde/{sag['kode']}"
     with klient_modul.httpx.Client() as kunde:
-        assert kunde.post(link, data={"svar": "ja"}).status_code == 303
+        assert kunde.post(link, data={"svar": "ja", "pris_kr": 1650}).status_code == 303
     side.button(key="tjek_1").click().run()
     assert side.subheader[0].value == "Sag 1: Pris godkendt"
     for _ in ("i_gang", "klar", "udleveret"):

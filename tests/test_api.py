@@ -7,6 +7,7 @@ import pytest
 from flask.testing import FlaskClient
 
 from reparation.api import create_app
+from reparation.database import forbind
 
 BUTIK = {"Authorization": "Bearer test-noegle"}
 SAG = {
@@ -39,8 +40,16 @@ def skift(client: FlaskClient, sag_id: int, status: Any) -> int:
     return svar.status_code
 
 
-def svar_paa_pris(client: FlaskClient, kode: str, svar: str) -> int:
-    return client.post(f"/kunde/{kode}", data={"svar": svar}).status_code
+def svar_paa_pris(client: FlaskClient, kode: str, svar: str, pris: Any = 650) -> int:
+    data = {"svar": svar, "pris_kr": pris}
+    return client.post(f"/kunde/{kode}", data=data).status_code
+
+
+def ret_pris(client: FlaskClient, sag_id: int, pris: Any) -> int:
+    svar = client.patch(
+        f"/api/sager/{sag_id}/pris", json={"pris_kr": pris}, headers=BUTIK
+    )
+    return svar.status_code
 
 
 def test_hele_forloebet(client: FlaskClient) -> None:
@@ -72,7 +81,10 @@ def test_afvist_sag_er_klar_til_afhentning(client: FlaskClient) -> None:
     sag = opret(client)
     skift(client, sag["id"], "afventer_godkendelse")
     assert svar_paa_pris(client, sag["kode"], "nej") == 303
-    assert "ikke repareret og kan hentes" in client.get(f"/kunde/{sag['kode']}").text
+    assert (
+        "Vi laver ikke mere, og smykket kan hentes"
+        in client.get(f"/kunde/{sag['kode']}").text
+    )
     gemt = client.get(f"/api/sager/{sag['id']}", headers=BUTIK).get_json()
     assert gemt["status"] == "klar"
 
@@ -180,6 +192,73 @@ def test_kun_udleveret_sag_kan_slettes(client: FlaskClient) -> None:
     skift(client, sag["id"], "udleveret")
     assert client.delete(adresse, headers=BUTIK).status_code == 204
     assert client.get(adresse, headers=BUTIK).status_code == 404
+
+
+def test_ny_pris_saetter_arbejdet_paa_pause(client: FlaskClient) -> None:
+    sag = opret(client)
+    skift(client, sag["id"], "afventer_godkendelse")
+    svar_paa_pris(client, sag["kode"], "ja")
+    skift(client, sag["id"], "i_gang")
+    assert ret_pris(client, sag["id"], 900) == 200
+    assert skift(client, sag["id"], "i_gang") == 409
+
+    assert svar_paa_pris(client, sag["kode"], "ja", 900) == 303
+    assert skift(client, sag["id"], "i_gang") == 200
+    gemt = client.get(f"/api/sager/{sag['id']}", headers=BUTIK).get_json()
+    assert [(linje["haendelse"], linje["pris_kr"]) for linje in gemt["historik"]] == [
+        ("modtaget", 650),
+        ("afventer_godkendelse", None),
+        ("pris_godkendt", 650),
+        ("i_gang", None),
+        ("pris_aendret", 900),
+        ("afventer_godkendelse", None),
+        ("pris_godkendt", 900),
+        ("i_gang", None),
+    ]
+
+
+def test_ny_pris_nulstiller_godkendelse_foer_arbejdet(client: FlaskClient) -> None:
+    sag = opret(client)
+    skift(client, sag["id"], "afventer_godkendelse")
+    svar_paa_pris(client, sag["kode"], "ja")
+    assert ret_pris(client, sag["id"], 900) == 200
+    assert skift(client, sag["id"], "i_gang") == 409
+
+
+@pytest.mark.parametrize("set_pris", [650, "", "abc"])
+def test_kunden_kan_ikke_svare_paa_en_gammel_pris(
+    client: FlaskClient, set_pris: Any
+) -> None:
+    sag = opret(client)
+    skift(client, sag["id"], "afventer_godkendelse")
+    ret_pris(client, sag["id"], 900)
+    assert svar_paa_pris(client, sag["kode"], "ja", set_pris) == 409
+    assert "Godkend 900 kr." in client.get(f"/kunde/{sag['kode']}").text
+
+
+def test_ugyldig_prisaendring(client: FlaskClient) -> None:
+    sag = opret(client)
+    for pris in (650, -1, None, "900", True):
+        assert ret_pris(client, sag["id"], pris) == 400
+    assert ret_pris(client, 999, 900) == 404
+    skift(client, sag["id"], "afventer_godkendelse")
+    svar_paa_pris(client, sag["kode"], "nej")
+    assert ret_pris(client, sag["id"], 900) == 409
+
+
+def test_gammel_database_bliver_opdateret(tmp_path: Path) -> None:
+    sti = str(tmp_path / "gammel.db")
+    config = {"API_KEY": "test-noegle", "DATABASE": sti}
+    sag = opret(create_app(config).test_client())
+    db = forbind(sti)
+    db.execute("ALTER TABLE historik DROP COLUMN pris_kr")
+    db.close()
+
+    client = create_app(config).test_client()
+    gemt = client.get(f"/api/sager/{sag['id']}", headers=BUTIK).get_json()
+    assert gemt["kundenavn"] == SAG["kundenavn"]
+    assert gemt["historik"][0]["pris_kr"] is None
+    assert ret_pris(client, sag["id"], 900) == 200
 
 
 def test_appen_starter_ikke_uden_noegle(tmp_path: Path) -> None:

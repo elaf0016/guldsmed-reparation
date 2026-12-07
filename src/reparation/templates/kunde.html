@@ -17,11 +17,12 @@
 
 {% if kan_svare %}
 <form method="post">
+  <input type="hidden" name="pris_kr" value="{{ sag.pris_kr }}">
   <button name="svar" value="ja">Godkend {{ pris }}</button>
-  <p class="note">Du kan kun svare én gang.</p>
+  <p class="note">Du kan kun svare én gang på denne pris.</p>
   <details>
-    <summary>Jeg vil ikke have smykket repareret</summary>
-    <p>Så bliver arbejdet ikke udført, og du kan hente smykket i butikken.</p>
+    <summary>Jeg vil ikke godkende prisen</summary>
+    <p>Så stopper arbejdet, og du kan hente smykket i butikken.</p>
     <button class="afvis" name="svar" value="nej">Afvis prisen</button>
   </details>
 </form>

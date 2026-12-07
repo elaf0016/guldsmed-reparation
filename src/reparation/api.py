@@ -131,6 +131,10 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         ny_status = hent_json().get("status")
         return jsonify(sager.skift_status(hent_db(), sag_id, ny_status))
 
+    @app.patch("/api/sager/<int:sag_id>/pris")
+    def ret_pris(sag_id: int) -> Response:
+        return jsonify(sager.ret_pris(hent_db(), sag_id, hent_json().get("pris_kr")))
+
     @app.delete("/api/sager/<int:sag_id>")
     def slet(sag_id: int) -> tuple[str, int]:
         sager.slet_sag(hent_db(), sag_id)
@@ -153,7 +157,9 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     @app.post("/kunde/<kode>")
     def kundesvar(kode: str) -> Response:
         godkendt = {"ja": True, "nej": False}.get(request.form.get("svar", ""))
-        sager.gem_kundesvar(hent_db(), kode, godkendt)
+        # Formularen sender den viste pris med. Den bliver None, hvis den mangler.
+        set_pris = request.form.get("pris_kr", type=int)
+        sager.gem_kundesvar(hent_db(), kode, godkendt, set_pris)
         # 303 får browseren til at hente siden igen med GET. Så sender en
         # genindlæsning ikke svaret en gang til.
         return redirect(url_for("kunde", kode=kode), code=303)

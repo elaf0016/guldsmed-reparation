@@ -23,6 +23,9 @@ NAESTE_STATUS = {
     Status.KLAR: Status.UDLEVERET,
 }
 
+# Når smykket er klar, ligger prisen fast.
+KAN_RETTE_PRIS = (Status.MODTAGET, Status.AFVENTER, Status.I_GANG)
+
 TEKSTFELTER = ("kundenavn", "telefon", "smykke", "skader", "arbejde")
 MAX_TEGN = 1000
 MAX_PRIS_KR = 1_000_000
@@ -40,6 +43,15 @@ class RegelBrudt(Exception):
     """Handlingen er ikke tilladt i sagens nuværende tilstand."""
 
 
+def valider_pris(pris: Any) -> int:
+    # type() i stedet for isinstance(), fordi True også er en int i Python.
+    if type(pris) is not int or not 0 <= pris <= MAX_PRIS_KR:
+        raise UgyldigtInput(
+            f"Prisen skal være et helt tal mellem 0 og {MAX_PRIS_KR} kr."
+        )
+    return pris
+
+
 def valider_sag(data: dict[str, Any]) -> dict[str, Any]:
     """Returnér rensede felter, eller forklar, hvad der er galt."""
     renset: dict[str, Any] = {}
@@ -51,14 +63,7 @@ def valider_sag(data: dict[str, Any]) -> dict[str, Any]:
             raise UgyldigtInput(f"Feltet '{felt}' må højst være {MAX_TEGN} tegn.")
         renset[felt] = vaerdi.strip()
 
-    pris = data.get("pris_kr")
-    # type() i stedet for isinstance(), fordi True også er en int i Python.
-    if type(pris) is not int or not 0 <= pris <= MAX_PRIS_KR:
-        raise UgyldigtInput(
-            f"Prisen skal være et helt tal mellem 0 og {MAX_PRIS_KR} kr."
-        )
-    renset["pris_kr"] = pris
-
+    renset["pris_kr"] = valider_pris(data.get("pris_kr"))
     try:
         renset["forventet_dato"] = date.fromisoformat(
             data.get("forventet_dato")
@@ -68,11 +73,17 @@ def valider_sag(data: dict[str, Any]) -> dict[str, Any]:
     return renset
 
 
-def tilfoej_historik(db: sqlite3.Connection, sag_id: int, haendelse: str) -> None:
+def tilfoej_historik(
+    db: sqlite3.Connection, sag_id: int, haendelse: str, pris_kr: int | None = None
+) -> None:
+    """Gem, hvad der skete. Prisen er med, når den har betydning for aftalen."""
     tidspunkt = datetime.now(UTC).isoformat(timespec="seconds")
     db.execute(
-        "INSERT INTO historik (sag_id, haendelse, tidspunkt) VALUES (?, ?, ?)",
-        (sag_id, haendelse, tidspunkt),
+        """
+        INSERT INTO historik (sag_id, haendelse, tidspunkt, pris_kr)
+        VALUES (?, ?, ?, ?)
+        """,
+        (sag_id, haendelse, tidspunkt, pris_kr),
     )
 
 
@@ -92,7 +103,7 @@ def opret_sag(db: sqlite3.Connection, data: dict[str, Any]) -> dict[str, Any]:
             felter,
         )
         sag_id = resultat.lastrowid
-        tilfoej_historik(db, sag_id, Status.MODTAGET)
+        tilfoej_historik(db, sag_id, Status.MODTAGET, felter["pris_kr"])
     return hent_sag(db, sag_id)
 
 
@@ -101,7 +112,10 @@ def hent_sag(db: sqlite3.Connection, sag_id: int) -> dict[str, Any]:
     if raekke is None:
         raise IkkeFundet("Sagen findes ikke.")
     historik = db.execute(
-        "SELECT haendelse, tidspunkt FROM historik WHERE sag_id = ? ORDER BY id",
+        """
+        SELECT haendelse, tidspunkt, pris_kr FROM historik
+        WHERE sag_id = ? ORDER BY id
+        """,
         (sag_id,),
     ).fetchall()
     return {**dict(raekke), "historik": [dict(linje) for linje in historik]}
@@ -136,14 +150,44 @@ def skift_status(db: sqlite3.Connection, sag_id: int, ny_status: Any) -> dict[st
     if ny_status == Status.I_GANG and sag["kundesvar"] != "godkendt":
         raise RegelBrudt("Kunden skal godkende prisen, før arbejdet går i gang.")
     with db:
-        # Den gamle status står i WHERE, så to samtidige klik ikke begge lykkes.
+        # Den gamle tilstand står i WHERE, så to samtidige klik ikke begge lykkes.
+        # IS bruges, fordi kundesvar kan være NULL, og NULL = NULL ikke er sandt.
         resultat = db.execute(
-            "UPDATE sager SET status = ? WHERE id = ? AND status = ?",
-            (ny_status, sag_id, sag["status"]),
+            """
+            UPDATE sager SET status = ?
+            WHERE id = ? AND status = ? AND kundesvar IS ?
+            """,
+            (ny_status, sag_id, sag["status"], sag["kundesvar"]),
         )
         if resultat.rowcount == 0:
             raise RegelBrudt("Sagen er lige blevet ændret. Prøv igen.")
         tilfoej_historik(db, sag_id, ny_status)
+    return hent_sag(db, sag_id)
+
+
+def ret_pris(db: sqlite3.Connection, sag_id: int, ny_pris: Any) -> dict[str, Any]:
+    """Ret prisen. Kunden skal godkende den nye pris, før arbejdet kan fortsætte."""
+    pris = valider_pris(ny_pris)
+    sag = hent_sag(db, sag_id)
+    if sag["status"] not in KAN_RETTE_PRIS:
+        raise RegelBrudt("Prisen kan ikke ændres, når smykket er klar.")
+    if pris == sag["pris_kr"]:
+        raise UgyldigtInput("Den nye pris er den samme som den gamle.")
+    # Er arbejdet i gang, sættes det på pause, til kunden har svaret.
+    ny_status = Status.AFVENTER if sag["status"] == Status.I_GANG else sag["status"]
+    with db:
+        resultat = db.execute(
+            """
+            UPDATE sager SET pris_kr = ?, status = ?, kundesvar = NULL
+            WHERE id = ? AND status = ? AND pris_kr = ?
+            """,
+            (pris, ny_status, sag_id, sag["status"], sag["pris_kr"]),
+        )
+        if resultat.rowcount == 0:
+            raise RegelBrudt("Sagen er lige blevet ændret. Prøv igen.")
+        tilfoej_historik(db, sag_id, "pris_aendret", pris)
+        if ny_status != sag["status"]:
+            tilfoej_historik(db, sag_id, ny_status)
     return hent_sag(db, sag_id)
 
 
@@ -169,24 +213,28 @@ def hent_til_kunde(db: sqlite3.Connection, kode: str) -> dict[str, Any]:
     return dict(raekke)
 
 
-def gem_kundesvar(db: sqlite3.Connection, kode: str, godkendt: bool | None) -> None:
-    """Gem kundens svar. Det kan kun gives én gang."""
+def gem_kundesvar(
+    db: sqlite3.Connection, kode: str, godkendt: bool | None, set_pris: int | None
+) -> None:
+    """Gem kundens svar på den pris, kunden så. Hver pris kan besvares én gang."""
     if godkendt is None:
         raise UgyldigtInput("Vælg, om du vil godkende eller afvise prisen.")
     sag = hent_til_kunde(db, kode)
     svar = "godkendt" if godkendt else "afvist"
-    # Ved et nej skal smykket ikke repareres og er derfor klar til afhentning.
+    if set_pris != sag["pris_kr"]:
+        raise RegelBrudt("Prisen er ændret. Se den nye pris, før du svarer.")
+    # Ved et nej stopper arbejdet, og smykket er derfor klar til afhentning.
     ny_status = Status.AFVENTER if godkendt else Status.KLAR
     with db:
         resultat = db.execute(
             """
             UPDATE sager SET kundesvar = ?, status = ?
-            WHERE id = ? AND status = ? AND kundesvar IS NULL
+            WHERE id = ? AND status = ? AND kundesvar IS NULL AND pris_kr = ?
             """,
-            (svar, ny_status, sag["id"], Status.AFVENTER),
+            (svar, ny_status, sag["id"], Status.AFVENTER, set_pris),
         )
         if resultat.rowcount == 0:
             raise RegelBrudt("Prisen kan ikke besvares nu.")
-        tilfoej_historik(db, sag["id"], f"pris_{svar}")
+        tilfoej_historik(db, sag["id"], f"pris_{svar}", set_pris)
         if not godkendt:
             tilfoej_historik(db, sag["id"], Status.KLAR)

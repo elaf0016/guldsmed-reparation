@@ -52,6 +52,7 @@ Butikkens adresser kræver headeren `Authorization: Bearer <API_KEY>`.
 | GET | `/api/sager?soeg=&status=` | Butik | Find sager |
 | GET | `/api/sager/<id>` | Butik | Én sag med historik |
 | PATCH | `/api/sager/<id>/status` | Butik | Skift status |
+| PATCH | `/api/sager/<id>/pris` | Butik | Ret prisen |
 | DELETE | `/api/sager/<id>` | Butik | Slet en udleveret sag og dens persondata |
 | GET | `/kunde/<kode>` | Kunde | Se sagen |
 | POST | `/kunde/<kode>` | Kunde | Godkend eller afvis prisen |
@@ -61,6 +62,9 @@ Butikkens adresser kræver headeren `Authorization: Bearer <API_KEY>`.
 `modtaget → afventer_godkendelse → i_gang → klar → udleveret`
 
 - En sag kan først komme `i_gang`, når kunden har godkendt prisen.
+- Prisen kan rettes, indtil smykket er klar. Så skal kunden godkende igen, og er
+  arbejdet i gang, går sagen tilbage til `afventer_godkendelse`.
+- Kundens svar gælder kun den pris, kunden så på siden.
 - Afviser kunden, går sagen direkte til `klar`, så smykket kan hentes.
 
 ## Test

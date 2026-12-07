@@ -58,5 +58,10 @@ class Klient:
             "PATCH", f"/api/sager/{sag_id}/status", json={"status": status}
         )
 
+    def ret_pris(self, sag_id: int, pris_kr: int | None) -> dict[str, Any]:
+        return self._kald(
+            "PATCH", f"/api/sager/{sag_id}/pris", json={"pris_kr": pris_kr}
+        )
+
     def slet_sag(self, sag_id: int) -> None:
         self._kald("DELETE", f"/api/sager/{sag_id}")

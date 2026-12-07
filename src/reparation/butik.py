@@ -13,7 +13,13 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from reparation.klient import ApiFejl, Klient
-from reparation.sager import MAX_PRIS_KR, MAX_TEGN, NAESTE_STATUS, Status
+from reparation.sager import (
+    KAN_RETTE_PRIS,
+    MAX_PRIS_KR,
+    MAX_TEGN,
+    NAESTE_STATUS,
+    Status,
+)
 from reparation.visning import (
     DANSK_TID,
     TEKSTER,
@@ -186,6 +192,9 @@ def vis_sag(klient: Klient, sag: dict[str, Any]) -> None:
     else:
         vis_sletning(klient, sag["id"])
 
+    if sag["status"] in KAN_RETTE_PRIS:
+        vis_prisaendring(klient, sag)
+
     st.markdown("**Link til kunden**")
     offentlig_url = os.getenv("OFFENTLIG_URL", "http://127.0.0.1:5000").rstrip("/")
     # st.code har en indbygget knap til at kopiere.
@@ -193,7 +202,27 @@ def vis_sag(klient: Klient, sag: dict[str, Any]) -> None:
 
     st.markdown("**Historik**")
     for linje in sag["historik"]:
-        st.text(f"{vis_tidspunkt(linje['tidspunkt'])}  {TEKSTER[linje['haendelse']]}")
+        tekst = f"{vis_tidspunkt(linje['tidspunkt'])}  {TEKSTER[linje['haendelse']]}"
+        if linje["pris_kr"] is not None:
+            tekst += f" ({vis_pris(linje['pris_kr'])})"
+        st.text(tekst)
+
+
+def vis_prisaendring(klient: Klient, sag: dict[str, Any]) -> None:
+    with st.expander("Ret prisen"), st.form(f"ret_pris_{sag['id']}"):
+        st.caption("Kunden skal godkende den nye pris, før du kan arbejde videre.")
+        ny_pris = st.number_input(
+            "Ny pris i kr. inkl. moms",
+            min_value=0,
+            max_value=MAX_PRIS_KR,
+            value=sag["pris_kr"],
+            step=50,
+            # Prisen er med i nøglen, så feltet følger med, når prisen ændres.
+            key=f"ny_pris_{sag['id']}_{sag['pris_kr']}",
+        )
+        if st.form_submit_button("Gem ny pris"):
+            klient.ret_pris(sag["id"], ny_pris)
+            genindlaes_med(f"Prisen på sag {sag['id']} er nu {vis_pris(ny_pris)}")
 
 
 def vis_sletning(klient: Klient, sag_id: int) -> None:

@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS historik (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     sag_id INTEGER NOT NULL REFERENCES sager(id) ON DELETE CASCADE,
     haendelse TEXT NOT NULL,
-    tidspunkt TEXT NOT NULL
+    tidspunkt TEXT NOT NULL,
+    pris_kr INTEGER
 );
 """
 
@@ -38,9 +39,13 @@ def forbind(sti: str) -> sqlite3.Connection:
 
 
 def opret_tabeller(sti: str) -> None:
-    """Opret tabellerne, hvis de ikke findes."""
+    """Opret tabellerne, og opdatér databaser fra den første version."""
     db = forbind(sti)
     try:
         db.executescript(SCHEMA)
+        # CREATE TABLE IF NOT EXISTS ændrer ikke en tabel, der allerede findes.
+        kolonner = [k["name"] for k in db.execute("PRAGMA table_info(historik)")]
+        if "pris_kr" not in kolonner:
+            db.execute("ALTER TABLE historik ADD COLUMN pris_kr INTEGER")
     finally:
         db.close()
