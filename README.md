@@ -15,7 +15,7 @@ Du skal have [uv](https://docs.astral.sh/uv/) installeret.
 2. Kopiér `.env.example` til `.env`
 3. Lav en nøgle, og indsæt den som `API_KEY` i `.env`:
    `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`
-4. Vælg et kodeord til butikken, og indsæt det som `BUTIK_KODEORD` i `.env`
+4. Vælg et kodeord til butikken på mindst 12 tegn, og indsæt det som `BUTIK_KODEORD` i `.env`
 5. Start API'et: `uv run python -m flask --app reparation.api run`
 6. Start butikkens sider i en ny terminal:
    `uv run python -m streamlit run src/reparation/butik.py`

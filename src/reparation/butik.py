@@ -29,6 +29,8 @@ from reparation.visning import (
     vis_tidspunkt,
 )
 
+MIN_KODEORD = 12
+
 # Teksten på knappen, der flytter sagen til den nye status.
 KNAPPER = {
     Status.AFVENTER: "Bed kunden godkende prisen",
@@ -241,6 +243,9 @@ def main() -> None:
     noegle = os.getenv("API_KEY", "")
     if not kodeord or not noegle:
         st.error("BUTIK_KODEORD eller API_KEY mangler i .env. Se .env.example.")
+        return
+    if len(kodeord) < MIN_KODEORD:
+        st.error(f"BUTIK_KODEORD i .env skal være på mindst {MIN_KODEORD} tegn.")
         return
     if not st.session_state.get("logget_ind"):
         vis_login(kodeord)

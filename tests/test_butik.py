@@ -73,6 +73,13 @@ def test_manglende_kodeord_i_env(api: Klient, monkeypatch: pytest.MonkeyPatch) -
     assert "BUTIK_KODEORD" in side.error[0].value
 
 
+def test_for_kort_kodeord_i_env(api: Klient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BUTIK_KODEORD", "elleve-tegn")
+    side = AppTest.from_file(BUTIK, default_timeout=20).run()
+    assert "mindst 12 tegn" in side.error[0].value
+    assert not side.text_input
+
+
 def test_ret_pris(api: Klient) -> None:
     opret(api)
     side = log_ind()
