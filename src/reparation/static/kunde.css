@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f7f5f0; color: #292621; font: 1.0625rem/1.5 system-ui, sans-serif; }
+main { max-width: 34rem; min-height: 100vh; margin: 0 auto; padding: 2rem 1.25rem; background: #fff; }
+h1 { margin: 0 0 .5rem; font-size: 1.75rem; line-height: 1.2; }
+.sagsnummer { margin: 0; color: #655f54; }
+dl { margin: 1.5rem 0; }
+dt { color: #655f54; font-size: .9375rem; }
+dd { margin: 0 0 1rem; white-space: pre-line; overflow-wrap: anywhere; }
+.pris { font-size: 1.5rem; font-weight: 600; }
+button { width: 100%; min-height: 3rem; padding: .75rem; border: 2px solid #7a5600; border-radius: .5rem; background: #7a5600; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button:hover { background: #5e4200; }
+.afvis { border-color: #9b2c2c; background: #fff; color: #9b2c2c; }
+.afvis:hover { background: #fbeaea; }
+:focus-visible { outline: 3px solid #1d5fa8; outline-offset: 2px; }
+.note { color: #655f54; font-size: .9375rem; }
+summary { padding: .75rem 0; cursor: pointer; }

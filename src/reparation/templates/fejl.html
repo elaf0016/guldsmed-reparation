@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titel %}Der skete en fejl{% endblock %}
+{% block indhold %}
+<h1>Det lykkedes ikke</h1>
+<p>{{ besked }}</p>
+{% if kode == 404 %}
+<p>Tjek, at du har hele linket med, eller kontakt butikken.</p>
+{% else %}
+<p><a href="{{ request.path }}">Se din sag</a></p>
+{% endif %}
+{% endblock %}

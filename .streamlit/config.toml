@@ -1,0 +1,15 @@
+[server]
+# Kun denne computer kan åbne siden.
+address = "127.0.0.1"
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#8A6100"
+
+[client]
+# Skjul udviklerknapper og tekniske fejldetaljer for brugeren.
+toolbarMode = "minimal"
+showErrorDetails = "none"

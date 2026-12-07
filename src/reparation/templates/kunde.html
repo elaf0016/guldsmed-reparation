@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titel %}Din reparation{% endblock %}
+{% block indhold %}
+<p class="sagsnummer">Sag {{ sag.id }}</p>
+<h1>{{ status }}</h1>
+<p>{{ forklaring }}</p>
+
+<dl>
+  <dt>Smykke</dt><dd>{{ sag.smykke }}</dd>
+  <dt>Synlige skader ved modtagelsen</dt><dd>{{ sag.skader }}</dd>
+  <dt>Arbejde</dt><dd>{{ sag.arbejde }}</dd>
+  {% if sag.kundesvar != "afvist" %}
+  <dt>Forventet færdig</dt><dd>{{ dato }}</dd>
+  {% endif %}
+  <dt>Pris inkl. moms</dt><dd class="pris">{{ pris }}</dd>
+</dl>
+
+{% if kan_svare %}
+<form method="post">
+  <button name="svar" value="ja">Godkend {{ pris }}</button>
+  <p class="note">Du kan kun svare én gang.</p>
+  <details>
+    <summary>Jeg vil ikke have smykket repareret</summary>
+    <p>Så bliver arbejdet ikke udført, og du kan hente smykket i butikken.</p>
+    <button class="afvis" name="svar" value="nej">Afvis prisen</button>
+  </details>
+</form>
+{% endif %}
+{% endblock %}
