@@ -4,6 +4,34 @@ Et enkelt, dansk system til små guldsmede. Butikken registrerer reparationer,
 og kunden følger sagen og godkender prisen via et hemmeligt link, før arbejdet
 går i gang.
 
+## Hvorfor?
+
+**Problemet.** En guldsmed i min familie er træt af papirarbejde og oplever nogle
+gange uenighed om prisen på reparationer. Appen samler sagerne ét sted og gemmer,
+hvilken pris kunden har godkendt.
+
+**Det findes i forvejen.** RepairDesk og RepairTracker findes som apps til
+Shopify, og PrismaNote samler reparationer, kasse og lager i ét system. Denne app
+er til den lille butik, der kun mangler reparationsdelen og ikke vil skifte
+system. Den er på dansk, og prisen er det centrale: Arbejdet kan ikke sættes i
+gang, før kunden har godkendt den, og en ny pris skal godkendes igen. Historikken
+viser, hvad der blev aftalt og hvornår.
+
+**Valg af teknologi**
+
+| Valg | Hvorfor | Alternativ |
+|---|---|---|
+| Flask | Samler regler og data ét sted, som både butikken og kunden bruger | FastAPI |
+| Streamlit | Butikkens sider kan skrives i Python uden JavaScript | React |
+| HTML-skabeloner i Flask | Kunden får en enkel side til telefonen uden login | Endnu en Streamlit-app |
+| SQLite | Én fil og ingen databaseserver. Det er nok til én butik | PostgreSQL, hvis mange skal skrive samtidig |
+| Waitress | Flasks egen server er kun til udvikling | Gunicorn, som ikke kører på Windows |
+| Docker Compose | Hele appen starter med én kommando og ens på alle maskiner | Installere og starte delene hver for sig |
+
+**Valgt fra.** SMS, betaling, lager og flere butikker er ikke med. Butikken sender
+selv linket til kunden. Det holder appen enkel og begrænser, hvor mange
+persondata den gemmer.
+
 ## Kom i gang med Docker
 
 Du skal have [Docker](https://docs.docker.com/get-started/get-docker/) installeret
