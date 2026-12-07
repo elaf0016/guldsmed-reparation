@@ -1,0 +1,8 @@
+# Tag kun det med, som Dockerfile bruger. Så kommer .env og databasen aldrig med.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!.streamlit/config.toml
+!src
+**/__pycache__

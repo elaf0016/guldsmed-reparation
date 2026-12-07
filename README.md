@@ -4,25 +4,42 @@ Et enkelt, dansk system til små guldsmede. Butikken registrerer reparationer,
 og kunden følger sagen og godkender prisen via et hemmeligt link, før arbejdet
 går i gang.
 
-**Status:** Butikkens og kundens sider virker på egen computer. Docker og en
-production-server mangler endnu.
+## Kom i gang med Docker
 
-## Kom i gang
+Du skal have [Docker](https://docs.docker.com/get-started/get-docker/) installeret
+og startet.
 
-Du skal have [uv](https://docs.astral.sh/uv/) installeret.
-
-1. Hent pakkerne: `uv sync`
-2. Kopiér `.env.example` til `.env`
-3. Lav en nøgle, og indsæt den som `API_KEY` i `.env`:
-   `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`
-4. Vælg et kodeord til butikken på mindst 12 tegn, og indsæt det som `BUTIK_KODEORD` i `.env`
-5. Start API'et: `uv run python -m flask --app reparation.api run`
-6. Start butikkens sider i en ny terminal:
-   `uv run python -m streamlit run src/reparation/butik.py`
-7. Åbn <http://localhost:8501>, og log ind med kodeordet
+1. Kopiér `.env.example` til `.env`
+2. Lav en nøgle, og indsæt den som `API_KEY` i `.env`:
+   `docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_urlsafe(32))"`
+3. Vælg et kodeord til butikken på mindst 12 tegn, og indsæt det som
+   `BUTIK_KODEORD` i `.env`
+4. Byg og start appen: `docker compose up -d --build --wait`
+5. Åbn <http://localhost:8501>, og log ind med kodeordet
 
 Åbn en sag for at finde linket til kunden. Linket begynder med `OFFENTLIG_URL`
-fra `.env` og virker kun på din egen computer, indtil appen ligger på en server.
+fra `.env`. Som standard kan både butikkens og kundens side kun åbnes på den
+computer, appen kører på. Skal kunder bruge linket, skal appen ligge på en server
+bag en proxy med HTTPS.
+
+| Kommando | Formål |
+|---|---|
+| `docker compose ps` | Se, om appen kører |
+| `docker compose logs` | Se fejl |
+| `docker compose down` | Stop appen. Sagerne bliver gemt |
+| `docker compose down -v` | Stop appen, og **slet alle sager** |
+
+## Udvikling uden Docker
+
+Du skal have [uv](https://docs.astral.sh/uv/) installeret og have udfyldt `.env`
+som ovenfor. Stop Docker-udgaven først, da den bruger de samme porte.
+
+1. Hent pakkerne: `uv sync`
+2. Start API'et: `uv run python -m flask --app reparation.api run`
+3. Start butikkens sider i en ny terminal:
+   `uv run python -m streamlit run src/reparation/butik.py`
+
+Her ligger sagerne i `reparation.db`. Docker har sin egen database.
 
 ## Opbygning
 
@@ -38,6 +55,8 @@ fra `.env` og virker kun på din egen computer, indtil appen ligger på en serve
 | `src/reparation/butik.py` | Butikkens sider i Streamlit |
 | `tests/test_api.py` | Test af API'et og reglerne |
 | `tests/test_butik.py` | Test af butikkens sider og klienten |
+| `Dockerfile` | Opskriften på det image, begge containere bruger |
+| `compose.yaml` | Starter API'et og butikkens sider sammen |
 
 Butikkens sider taler kun med API'et og aldrig direkte med databasen.
 

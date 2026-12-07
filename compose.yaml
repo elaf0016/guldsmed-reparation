@@ -1,0 +1,49 @@
+name: guldsmed-reparation
+
+services:
+  api:
+    build: .
+    image: guldsmed-reparation
+    environment:
+      API_KEY: ${API_KEY:?Udfyld API_KEY i .env}
+      DATABASE: /data/reparation.db
+    volumes:
+      # Databasen ligger uden for containeren og overlever, at den bliver slettet.
+      - data:/data
+    ports:
+      # 127.0.0.1 betyder, at kun denne computer kan få adgang.
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  butik:
+    image: guldsmed-reparation
+    # Brug det image, som api bygger. Forsøg ikke at hente det fra Docker Hub.
+    pull_policy: never
+    command: ["streamlit", "run", "src/reparation/butik.py", "--server.address=0.0.0.0", "--server.headless=true"]
+    environment:
+      API_KEY: ${API_KEY:?Udfyld API_KEY i .env}
+      BUTIK_KODEORD: ${BUTIK_KODEORD:?Udfyld BUTIK_KODEORD i .env}
+      # Containere finder hinanden på deres navne i Dockers netværk.
+      API_URL: http://api:5000
+      OFFENTLIG_URL: ${OFFENTLIG_URL:-http://127.0.0.1:5000}
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  data:
