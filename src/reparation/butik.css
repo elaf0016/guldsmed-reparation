@@ -1,0 +1,20 @@
+/* En container med key="kort_kunde" får klassen "st-key-kort_kunde".
+   Skriv ikke vinkelparenteser i filen, for så fjerner Streamlit hele CSS'en. */
+
+/* Mindre tom plads over overskriften. */
+[data-testid="stMainBlockContainer"] { padding-top: 3.5rem; }
+
+/* Hvide kort, der træder frem fra den grå baggrund. */
+[class*="st-key-kort_"],
+[data-testid="stMetric"],
+[data-testid="stForm"]:has([type="password"]) {
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(29 43 39 / 8%);
+}
+
+/* Den valgte sag i listen. */
+.st-key-kort_valgt { border-color: #8a6100; box-shadow: inset 4px 0 #8a6100; }
+
+/* Skjul Streamlits engelske hjælpetekst og Edges ekstra øje i kodeordsfeltet. */
+[data-testid="InputInstructions"],
+input::-ms-reveal { display: none; }

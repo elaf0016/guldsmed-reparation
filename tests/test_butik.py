@@ -56,15 +56,15 @@ def test_forkert_kodeord_giver_ikke_adgang(api: Klient) -> None:
     opret(api)
     side = log_ind("forkert")
     assert side.error[0].value == "Kodeordet er forkert."
-    assert not side.sidebar.radio
-    assert not side.dataframe
+    assert not side.sidebar.button
+    assert "aabn_1" not in [knap.key for knap in side.button]
 
 
 def test_log_ud(api: Klient) -> None:
     side = log_ind()
     side.button(key="log_ud").click().run()
     assert side.text_input(key="kodeord")
-    assert not side.sidebar.radio
+    assert not side.sidebar.button
 
 
 def test_manglende_kodeord_i_env(api: Klient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,22 +94,25 @@ def test_ret_pris(api: Klient) -> None:
 def test_opret_sag(api: Klient) -> None:
     side = log_ind()
     assert side.info[0].value == "Der er ingen sager at vise."
-    side.sidebar.radio(key="menu").set_value("Ny sag").run()
-    side.text_input(key="kundenavn_0").input("Åse Eksempel")
+    side.button(key="menu_ny_sag").click().run()
+    side.text_input(key="ny_kundenavn").input("Åse Eksempel")
     opret_knap = next(knap for knap in side.button if knap.label == "Opret sag")
     opret_knap.click().run()
     assert side.error[0].value == "Udfyld alle felter."
-    assert side.text_input(key="kundenavn_0").value == "Åse Eksempel"
+    assert side.text_input(key="ny_kundenavn").value == "Åse Eksempel"
 
-    side.text_input(key="telefon_0").input("00000000")
-    side.text_input(key="smykke_0").input("Guldring")
-    side.text_area(key="skader_0").input("Ingen")
-    side.text_area(key="arbejde_0").input("Polering")
-    side.number_input(key="pris_0").set_value(300)
+    side.text_input(key="ny_telefon").input("00000000")
+    side.text_input(key="ny_smykke").input("Guldring")
+    side.text_area(key="ny_skader").input("Ingen")
+    side.text_area(key="ny_arbejde").input("Polering")
+    side.number_input(key="ny_pris").set_value(300)
     next(knap for knap in side.button if knap.label == "Opret sag").click().run()
     assert not side.exception
     assert side.toast[0].value == "Sag 1 er oprettet."
-    assert side.text_input(key="kundenavn_1").value == ""
+    # Den nye sag åbnes, og formularen er tom næste gang.
+    assert side.subheader[0].value == "Guldring"
+    side.button(key="menu_ny_sag").click().run()
+    assert side.text_input(key="ny_kundenavn").value == ""
     assert api.hent_sag(1)["pris_kr"] == 300
 
 
@@ -126,7 +129,7 @@ def test_hele_forloebet_og_sletning(api: Klient) -> None:
     with klient_modul.httpx.Client() as kunde:
         assert kunde.post(link, data={"svar": "ja", "pris_kr": 1650}).status_code == 303
     side.button(key="tjek_1").click().run()
-    assert side.subheader[0].value == "Sag 1: Pris godkendt"
+    assert side.button(key="skift_1").label == "Start arbejdet"
     for _ in ("i_gang", "klar", "udleveret"):
         side.button(key="skift_1").click().run()
         assert not side.exception
@@ -143,10 +146,42 @@ def test_hele_forloebet_og_sletning(api: Klient) -> None:
     assert api.find_sager() == []
 
 
+def test_vaelg_en_anden_sag(api: Klient) -> None:
+    opret(api)
+    api.opret_sag({**api.hent_sag(1), "smykke": "*Kæde* #2"})
+    side = log_ind()
+    # Den nyeste vises først, og specialtegn bliver vist som almindelig tekst.
+    assert side.subheader[0].value == r"\*Kæde\* \#2"
+    side.button(key="aabn_1").click().run()
+    assert not side.exception
+    assert side.subheader[0].value == "Guldring"
+
+
+def test_afvist_sag_viser_ikke_godkendt(api: Klient) -> None:
+    sag = opret(api)
+    api.skift_status(1, "afventer_godkendelse")
+    with klient_modul.httpx.Client() as kunde:
+        kunde.post(
+            f"http://test/kunde/{sag['kode']}", data={"svar": "nej", "pris_kr": 1650}
+        )
+    side = log_ind()
+    tekster = " ".join(tekst.value for tekst in side.markdown)
+    assert "Afvist" in tekster
+    assert "Godkendelse" not in tekster
+
+
+def test_overblik_taeller_sager(api: Klient) -> None:
+    for _ in range(3):
+        opret(api)
+    api.skift_status(1, "afventer_godkendelse")
+    side = log_ind()
+    assert [tal.value for tal in side.metric[:4]] == ["2", "1", "0", "0"]
+
+
 def test_soegning(api: Klient) -> None:
     opret(api)
     side = log_ind()
-    assert len(side.dataframe) == 1
+    assert side.button(key="aabn_1")
     side.text_input(key="soeg").input("findes ikke").run()
     assert side.info[0].value == "Der er ingen sager at vise."
 
@@ -164,3 +199,8 @@ def test_ulaeseligt_svar_giver_forstaaelig_besked() -> None:
     svar = httpx.MockTransport(lambda _: httpx.Response(502, text="<html>"))
     with pytest.raises(ApiFejl, match="ikke kan læses"):
         Klient("http://test", "x", svar).find_sager()
+
+
+def test_css_har_ingen_vinkelparenteser() -> None:
+    """Streamlit fjerner hele CSS'en, hvis den ligner HTML."""
+    assert "<" not in Path(BUTIK).with_name("butik.css").read_text(encoding="utf-8")

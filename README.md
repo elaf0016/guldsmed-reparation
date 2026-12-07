@@ -53,6 +53,8 @@ Her ligger sagerne i `reparation.db`. Docker har sin egen database.
 | `src/reparation/static/` | CSS til kundens side |
 | `src/reparation/klient.py` | Kalder API'et med httpx og oversætter fejl |
 | `src/reparation/butik.py` | Butikkens sider i Streamlit |
+| `src/reparation/butik.css` | Finpudsning af butikkens udseende |
+| `.streamlit/config.toml` | Farver og indstillinger til Streamlit |
 | `tests/test_api.py` | Test af API'et og reglerne |
 | `tests/test_butik.py` | Test af butikkens sider og klienten |
 | `Dockerfile` | Opskriften på det image, begge containere bruger |

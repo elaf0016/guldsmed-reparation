@@ -6,10 +6,31 @@ showEmailPrompt = false
 [browser]
 gatherUsageStats = false
 
-[theme]
-primaryColor = "#8A6100"
-
 [client]
 # Skjul udviklerknapper og tekniske fejldetaljer for brugeren.
 toolbarMode = "minimal"
 showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#8A6100"
+backgroundColor = "#F6F7F5"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1E2825"
+borderColor = "#D5DAD6"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+# Baggrunde til de farvede statusmærker.
+grayBackgroundColor = "#E6EAE7"
+orangeBackgroundColor = "#FCE3C2"
+blueBackgroundColor = "#D6E6FA"
+greenBackgroundColor = "#CFEBD9"
+redBackgroundColor = "#F9D5D5"
+codeBackgroundColor = "#F1F3F1"
+
+[theme.sidebar]
+primaryColor = "#8A6100"
+backgroundColor = "#1D2B27"
+secondaryBackgroundColor = "#2A3B36"
+textColor = "#F1F4F2"
+borderColor = "#41544E"
