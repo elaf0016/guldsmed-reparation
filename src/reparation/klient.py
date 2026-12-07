@@ -30,7 +30,8 @@ class Klient:
                 svar = http.request(metode, sti, **valg)
         except (httpx.RequestError, httpx.InvalidURL):
             raise ApiFejl(
-                "Der er ingen forbindelse til serveren. Tjek, at Flask kører."
+                "Der er ingen forbindelse til serveren. Vent lidt, og prøv igen. "
+                "Kontakt den, der driver systemet, hvis det fortsætter."
             ) from None
 
         if svar.status_code == 204:
