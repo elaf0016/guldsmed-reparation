@@ -43,7 +43,8 @@ og startet.
 3. Vælg et kodeord til butikken på mindst 12 tegn, og indsæt det som
    `BUTIK_KODEORD` i `.env`
 4. Byg og start appen: `docker compose up -d --build --wait`
-5. Åbn <http://localhost:8501>, og log ind med kodeordet
+5. Åbn <http://localhost:8501>, og log ind med det kodeord, du skrev som
+   `BUTIK_KODEORD` i `.env`
 
 Åbn en sag for at finde linket til kunden. Linket begynder med `OFFENTLIG_URL`
 fra `.env`. Som standard kan både butikkens og kundens side kun åbnes på den
